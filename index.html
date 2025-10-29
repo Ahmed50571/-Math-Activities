@@ -8,12 +8,6 @@
         * {
             box-sizing: border-box;
             font-family: 'Comic Sans MS', 'Chalkboard SE', cursive;
-            -webkit-tap-highlight-color: transparent;
-            -webkit-touch-callout: none;
-            -webkit-user-select: none;
-            -moz-user-select: none;
-            -ms-user-select: none;
-            user-select: none;
         }
         
         body {
@@ -22,7 +16,6 @@
             background: linear-gradient(135deg, #e0f7fa 0%, #bbdefb 100%);
             min-height: 100vh;
             overflow-x: hidden;
-            touch-action: manipulation;
         }
         
         .container {
@@ -215,13 +208,12 @@
             border-radius: 10px;
             font-size: 1.2rem;
             font-weight: bold;
-            cursor: pointer;
+            cursor: move;
             text-align: center;
             box-shadow: 0 3px 5px rgba(0,0,0,0.1);
             transition: all 0.2s;
             user-select: none;
             animation: bounceInItem 0.6s ease-out both;
-            touch-action: none;
         }
         
         .drag-item:nth-child(1) { animation-delay: 0.5s; }
@@ -239,15 +231,6 @@
         .drag-item:hover {
             transform: scale(1.05);
             box-shadow: 0 5px 8px rgba(0,0,0,0.15);
-        }
-        
-        .drag-item.dragging {
-            position: absolute;
-            z-index: 1000;
-            transform: scale(1.1);
-            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
-            opacity: 0.9;
-            pointer-events: none;
         }
         
         .drop-zone {
@@ -633,16 +616,6 @@
             h1 {
                 font-size: 1.8rem;
             }
-            
-            .drag-item {
-                padding: 15px 20px;
-                font-size: 1.3rem;
-            }
-            
-            .drop-zone {
-                min-height: 90px;
-                padding: 20px;
-            }
         }
     </style>
 </head>
@@ -668,11 +641,11 @@
                 <div class="drag-container">
                     <div class="drag-items">
                         <h3>Numbers</h3>
-                        <div class="drag-item" data-value="5">5</div>
-                        <div class="drag-item" data-value="6">6</div>
-                        <div class="drag-item" data-value="7">7</div>
-                        <div class="drag-item" data-value="9">9</div>
-                        <div class="drag-item" data-value="8">8</div>
+                        <div class="drag-item" draggable="true" data-value="5">5</div>
+                        <div class="drag-item" draggable="true" data-value="6">6</div>
+                        <div class="drag-item" draggable="true" data-value="7">7</div>
+                        <div class="drag-item" draggable="true" data-value="9">9</div>
+                        <div class="drag-item" draggable="true" data-value="8">8</div>
                     </div>
                     
                     <div class="drop-zones">
@@ -803,246 +776,123 @@
                 });
             });
             
-            // Mobile-friendly Drag & Drop functionality
+            // Drag & Drop functionality
             const dragItems = document.querySelectorAll('.drag-item');
             const dropZones = document.querySelectorAll('.drop-zone');
             const returnZones = document.querySelectorAll('.return-zone');
             
             let draggedItem = null;
-            let offsetX, offsetY;
             
-            // Add event listeners for drag items (touch and mouse)
+            // Add event listeners for drag items
             dragItems.forEach(item => {
-                // Touch events for mobile
-                item.addEventListener('touchstart', handleTouchStart, { passive: false });
-                item.addEventListener('touchmove', handleTouchMove, { passive: false });
-                item.addEventListener('touchend', handleTouchEnd);
+                item.addEventListener('dragstart', function() {
+                    draggedItem = this;
+                    setTimeout(() => this.style.opacity = '0.5', 0);
+                    
+                    // Store the original parent to reset background later
+                    this.originalParent = this.parentNode;
+                });
                 
-                // Mouse events for desktop
-                item.addEventListener('mousedown', handleMouseDown);
+                item.addEventListener('dragend', function() {
+                    setTimeout(() => this.style.opacity = '1', 0);
+                    
+                    // Reset the background of the original drop zone if item was moved
+                    if (this.originalParent && this.originalParent.classList.contains('drop-zone') && 
+                        this.parentNode !== this.originalParent) {
+                        resetDropZoneBackground(this.originalParent);
+                    }
+                    
+                    draggedItem = null;
+                    
+                    // Remove highlight from all zones
+                    dropZones.forEach(zone => zone.classList.remove('highlight'));
+                    returnZones.forEach(zone => zone.classList.remove('highlight'));
+                });
             });
             
-            // Touch event handlers
-            function handleTouchStart(e) {
-                e.preventDefault();
-                const touch = e.touches[0];
-                startDrag(touch.target, touch.clientX, touch.clientY);
-            }
-            
-            function handleTouchMove(e) {
-                e.preventDefault();
-                if (!draggedItem) return;
-                
-                const touch = e.touches[0];
-                moveDrag(touch.clientX, touch.clientY);
-                
-                // Check for drop zones under the dragged item
-                const elementUnderTouch = document.elementFromPoint(touch.clientX, touch.clientY);
-                highlightDropZones(elementUnderTouch);
-            }
-            
-            function handleTouchEnd(e) {
-                if (!draggedItem) return;
-                
-                const touch = e.changedTouches[0];
-                const elementUnderTouch = document.elementFromPoint(touch.clientX, touch.clientY);
-                endDrag(elementUnderTouch);
-            }
-            
-            // Mouse event handlers
-            function handleMouseDown(e) {
-                e.preventDefault();
-                startDrag(e.target, e.clientX, e.clientY);
-                
-                // Add mouse move and up listeners to document
-                document.addEventListener('mousemove', handleMouseMove);
-                document.addEventListener('mouseup', handleMouseUp);
-            }
-            
-            function handleMouseMove(e) {
-                if (!draggedItem) return;
-                
-                moveDrag(e.clientX, e.clientY);
-                
-                // Check for drop zones under the dragged item
-                const elementUnderTouch = document.elementFromPoint(e.clientX, e.clientY);
-                highlightDropZones(elementUnderTouch);
-            }
-            
-            function handleMouseUp(e) {
-                if (!draggedItem) return;
-                
-                const elementUnderTouch = document.elementFromPoint(e.clientX, e.clientY);
-                endDrag(elementUnderTouch);
-                
-                // Remove mouse move and up listeners
-                document.removeEventListener('mousemove', handleMouseMove);
-                document.removeEventListener('mouseup', handleMouseUp);
-            }
-            
-            // Common drag functions
-            function startDrag(item, clientX, clientY) {
-                draggedItem = item;
-                
-                // Store the original parent to reset background later
-                draggedItem.originalParent = draggedItem.parentNode;
-                
-                // Calculate offset from mouse/touch to element position
-                const rect = draggedItem.getBoundingClientRect();
-                offsetX = clientX - rect.left;
-                offsetY = clientY - rect.top;
-                
-                // Add dragging class and set position
-                draggedItem.classList.add('dragging');
-                draggedItem.style.position = 'absolute';
-                draggedItem.style.zIndex = '1000';
-                
-                // Move the item to the body to avoid container clipping
-                document.body.appendChild(draggedItem);
-                
-                // Set initial position
-                moveDrag(clientX, clientY);
-            }
-            
-            function moveDrag(clientX, clientY) {
-                if (!draggedItem) return;
-                
-                // Calculate new position
-                const x = clientX - offsetX;
-                const y = clientY - offsetY;
-                
-                // Apply new position
-                draggedItem.style.left = x + 'px';
-                draggedItem.style.top = y + 'px';
-            }
-            
-            function highlightDropZones(elementUnderTouch) {
-                // Remove highlight from all zones
-                dropZones.forEach(zone => zone.classList.remove('highlight'));
-                returnZones.forEach(zone => zone.classList.remove('highlight'));
-                
-                // Find if we're over a drop zone or return zone
-                let currentElement = elementUnderTouch;
-                while (currentElement && currentElement !== document.body) {
-                    if (currentElement.classList.contains('drop-zone') && 
-                        !currentElement.querySelector('.drag-item')) {
-                        currentElement.classList.add('highlight');
-                        break;
-                    } else if (currentElement.classList.contains('return-zone')) {
-                        currentElement.classList.add('highlight');
-                        break;
-                    }
-                    currentElement = currentElement.parentElement;
-                }
-            }
-            
-            function endDrag(elementUnderTouch) {
-                if (!draggedItem) return;
-                
-                let dropped = false;
-                
-                // Find the drop zone or return zone we're over
-                let currentElement = elementUnderTouch;
-                while (currentElement && currentElement !== document.body) {
-                    if (currentElement.classList.contains('drop-zone') && 
-                        !currentElement.querySelector('.drag-item')) {
-                        // Drop in a drop zone
-                        dropInZone(currentElement);
-                        dropped = true;
-                        break;
-                    } else if (currentElement.classList.contains('return-zone')) {
-                        // Return to drag items container
-                        returnToDragItems();
-                        dropped = true;
-                        break;
-                    }
-                    currentElement = currentElement.parentElement;
-                }
-                
-                // If not dropped in a valid zone, return to original position
-                if (!dropped) {
-                    returnToOriginalPosition();
-                }
-                
-                // Clean up
-                draggedItem.classList.remove('dragging');
-                draggedItem.style.position = '';
-                draggedItem.style.left = '';
-                draggedItem.style.top = '';
-                draggedItem.style.zIndex = '';
-                
-                // Remove highlight from all zones
-                dropZones.forEach(zone => zone.classList.remove('highlight'));
-                returnZones.forEach(zone => zone.classList.remove('highlight'));
-                
-                draggedItem = null;
-            }
-            
-            function dropInZone(zone) {
-                // Remove the item from its previous location
-                if (draggedItem.parentNode) {
-                    draggedItem.parentNode.removeChild(draggedItem);
-                }
-                
-                // Add the item to this drop zone
-                zone.appendChild(draggedItem);
-                
-                // Reset the item's position
-                draggedItem.style.position = '';
-                draggedItem.style.left = '';
-                draggedItem.style.top = '';
-                
-                // Store the selected value
-                zone.setAttribute('data-selected', draggedItem.getAttribute('data-value'));
-                
-                // Add occupied class to indicate the zone is now filled
-                zone.classList.add('occupied');
-            }
-            
-            function returnToDragItems() {
-                // Find the original drag items container
-                const activity = draggedItem.closest('.activity');
-                const dragItemsContainer = activity.querySelector('.drag-items');
-                
-                // Remove the item from its previous location
-                if (draggedItem.parentNode) {
-                    draggedItem.parentNode.removeChild(draggedItem);
-                }
-                
-                // Add the item back to the drag items container
-                dragItemsContainer.appendChild(draggedItem);
-                
-                // Reset the item's position
-                draggedItem.style.position = '';
-                draggedItem.style.left = '';
-                draggedItem.style.top = '';
-                
-                // Clear the selected value from the drop zone if it was there
-                const dropZone = draggedItem.closest('.drop-zone');
-                if (dropZone) {
-                    dropZone.removeAttribute('data-selected');
-                    dropZone.classList.remove('occupied');
-                }
-            }
-            
-            function returnToOriginalPosition() {
-                // Return to original parent
-                if (draggedItem.originalParent) {
-                    // Remove from current parent
-                    if (draggedItem.parentNode) {
-                        draggedItem.parentNode.removeChild(draggedItem);
-                    }
+            // Add event listeners for drop zones
+            dropZones.forEach(zone => {
+                zone.addEventListener('dragover', function(e) {
+                    e.preventDefault();
                     
-                    // Add back to original parent
-                    draggedItem.originalParent.appendChild(draggedItem);
-                    
-                    // Clear the selected value from the drop zone if it was there
-                    const dropZone = draggedItem.closest('.drop-zone');
-                    if (dropZone) {
-                        dropZone.removeAttribute('data-selected');
-                        dropZone.classList.remove('occupied');
+                    // Only highlight if the zone is empty
+                    if (!this.querySelector('.drag-item')) {
+                        this.classList.add('highlight');
                     }
-                }
+                });
+                
+                zone.addEventListener('dragleave', function() {
+                    this.classList.remove('highlight');
+                });
+                
+                zone.addEventListener('drop', function(e) {
+                    e.preventDefault();
+                    this.classList.remove('highlight');
+                    
+                    // Only accept the drop if the zone is empty
+                    if (!this.querySelector('.drag-item')) {
+                        // Remove the item from its previous location
+                        if (draggedItem.parentNode) {
+                            draggedItem.parentNode.removeChild(draggedItem);
+                        }
+                        
+                        // Add the item to this drop zone
+                        this.appendChild(draggedItem);
+                        
+                        // Store the selected value
+                        this.setAttribute('data-selected', draggedItem.getAttribute('data-value'));
+                        
+                        // Add occupied class to indicate the zone is now filled
+                        this.classList.add('occupied');
+                    }
+                });
+            });
+            
+            // Add event listeners for return zones
+            returnZones.forEach(zone => {
+                zone.addEventListener('dragover', function(e) {
+                    e.preventDefault();
+                    this.classList.add('highlight');
+                });
+                
+                zone.addEventListener('dragleave', function() {
+                    this.classList.remove('highlight');
+                });
+                
+                zone.addEventListener('drop', function(e) {
+                    e.preventDefault();
+                    this.classList.remove('highlight');
+                    
+                    if (draggedItem) {
+                        // Find the original drag items container
+                        const activity = this.closest('.activity');
+                        const dragItemsContainer = activity.querySelector('.drag-items');
+                        
+                        // Remove the item from its previous location
+                        if (draggedItem.parentNode) {
+                            draggedItem.parentNode.removeChild(draggedItem);
+                        }
+                        
+                        // Add the item back to the drag items container
+                        dragItemsContainer.appendChild(draggedItem);
+                        
+                        // Clear the selected value from the drop zone if it was there
+                        const dropZone = draggedItem.closest('.drop-zone');
+                        if (dropZone) {
+                            dropZone.removeAttribute('data-selected');
+                            // Reset the drop zone background to original state
+                            resetDropZoneBackground(dropZone);
+                        }
+                    }
+                });
+            });
+            
+            // Function to reset drop zone background to original state
+            function resetDropZoneBackground(dropZone) {
+                dropZone.classList.remove('occupied', 'correct', 'incorrect');
+                // Reset to original background color
+                dropZone.style.background = '#fff9c4';
+                dropZone.style.border = '2px dashed #ffa000';
             }
             
             // Multiple Choice functionality
@@ -1050,9 +900,8 @@
             
             mcqOptions.forEach(option => {
                 option.addEventListener('click', function() {
+                    // Remove selected class from all options in the same question
                     const questionContainer = this.closest('.mcq-options');
-                    
-                    // Remove selected class from all options in this question
                     questionContainer.querySelectorAll('.mcq-option').forEach(opt => {
                         opt.classList.remove('selected');
                     });
@@ -1069,239 +918,238 @@
             const matchingItems = document.querySelectorAll('.matching-item');
             const matchingTargets = document.querySelectorAll('.matching-target');
             let selectedItem = null;
-            let selectedTarget = null;
+            const matches = new Map();
             
             matchingItems.forEach(item => {
                 item.addEventListener('click', function() {
+                    // If already matched, do nothing
                     if (this.classList.contains('matched')) return;
                     
-                    // Deselect previous selection
-                    if (selectedItem) {
-                        selectedItem.classList.remove('selected');
-                    }
+                    // Deselect all items
+                    matchingItems.forEach(i => i.classList.remove('selected'));
+                    matchingTargets.forEach(t => t.classList.remove('selected'));
                     
                     // Select this item
                     this.classList.add('selected');
                     selectedItem = this;
-                    
-                    // If we have both an item and a target selected, try to match them
-                    if (selectedItem && selectedTarget) {
-                        checkMatch(selectedItem, selectedTarget);
-                    }
                 });
             });
             
             matchingTargets.forEach(target => {
                 target.addEventListener('click', function() {
+                    // If already matched, do nothing
                     if (this.classList.contains('matched')) return;
                     
-                    // Deselect previous selection
-                    if (selectedTarget) {
-                        selectedTarget.classList.remove('selected');
-                    }
-                    
-                    // Select this target
-                    this.classList.add('selected');
-                    selectedTarget = this;
-                    
-                    // If we have both an item and a target selected, try to match them
-                    if (selectedItem && selectedTarget) {
-                        checkMatch(selectedItem, selectedTarget);
+                    if (selectedItem) {
+                        // Check if this target is already matched
+                        if (matches.has(selectedItem) || Array.from(matches.values()).includes(this)) {
+                            return; // Already matched, do nothing
+                        }
+                        
+                        // Create a match
+                        matches.set(selectedItem, this);
+                        
+                        // Mark items as matched
+                        selectedItem.classList.add('matched');
+                        this.classList.add('matched');
+                        
+                        // Draw line between matched items
+                        drawLine(selectedItem, this);
+                        
+                        // Deselect items
+                        selectedItem.classList.remove('selected');
+                        this.classList.remove('selected');
+                        selectedItem = null;
                     }
                 });
             });
             
-            function checkMatch(item, target) {
-                const itemMatch = item.getAttribute('data-match');
-                const targetValue = target.getAttribute('data-value');
+            // Function to draw a line between two elements
+            function drawLine(item, target) {
+                const container = document.querySelector('.matching-container');
+                const line = document.createElement('div');
+                line.className = 'match-line';
                 
-                if (itemMatch === targetValue) {
-                    // Correct match
-                    item.classList.add('matched', 'correct');
-                    target.classList.add('matched', 'correct');
-                    
-                    // Draw a line between matched items
-                    drawMatchLine(item, target, true);
-                    
-                    // Show feedback
-                    showFeedback('Correct! Well done!', true);
-                    
-                    // Reset selections
-                    selectedItem = null;
-                    selectedTarget = null;
-                } else {
-                    // Incorrect match
-                    item.classList.add('incorrect');
-                    target.classList.add('incorrect');
-                    
-                    // Draw a line between matched items
-                    drawMatchLine(item, target, false);
-                    
-                    // Show feedback
-                    showFeedback('Not quite. Try again!', false);
-                    
-                    // Reset selections after a delay
-                    setTimeout(() => {
-                        item.classList.remove('selected', 'incorrect');
-                        target.classList.remove('selected', 'incorrect');
-                        selectedItem = null;
-                        selectedTarget = null;
-                        
-                        // Remove the incorrect line
-                        const lines = document.querySelectorAll('.match-line.incorrect');
-                        lines.forEach(line => line.remove());
-                    }, 1500);
-                }
-            }
-            
-            function drawMatchLine(item, target, isCorrect) {
+                // Get positions
                 const itemRect = item.getBoundingClientRect();
                 const targetRect = target.getBoundingClientRect();
-                const containerRect = document.getElementById('matchingContainer').getBoundingClientRect();
+                const containerRect = container.getBoundingClientRect();
                 
-                // Calculate positions relative to container
-                const itemX = itemRect.left + itemRect.width / 2 - containerRect.left;
-                const itemY = itemRect.top + itemRect.height / 2 - containerRect.top;
-                const targetX = targetRect.left + targetRect.width / 2 - containerRect.left;
-                const targetY = targetRect.top + targetRect.height / 2 - containerRect.top;
+                // Calculate line properties
+                const startX = itemRect.right - containerRect.left;
+                const startY = itemRect.top + itemRect.height/2 - containerRect.top;
+                const endX = targetRect.left - containerRect.left;
+                const endY = targetRect.top + targetRect.height/2 - containerRect.top;
                 
-                // Calculate distance and angle
-                const distance = Math.sqrt(Math.pow(targetX - itemX, 2) + Math.pow(targetY - itemY, 2));
-                const angle = Math.atan2(targetY - itemY, targetX - itemX) * 180 / Math.PI;
+                // Calculate line length and angle
+                const length = Math.sqrt(Math.pow(endX - startX, 2) + Math.pow(endY - startY, 2));
+                const angle = Math.atan2(endY - startY, endX - startX) * 180 / Math.PI;
                 
-                // Create line element
-                const line = document.createElement('div');
-                line.className = `match-line ${isCorrect ? 'correct' : 'incorrect'}`;
-                line.style.width = distance + 'px';
-                line.style.left = itemX + 'px';
-                line.style.top = itemY + 'px';
+                // Set line properties
+                line.style.width = length + 'px';
+                line.style.left = startX + 'px';
+                line.style.top = startY + 'px';
                 line.style.transform = `rotate(${angle}deg)`;
                 
-                // Add line to container
-                document.getElementById('matchingContainer').appendChild(line);
+                // Store match information
+                line.setAttribute('data-item', item.getAttribute('data-id'));
+                line.setAttribute('data-target', target.getAttribute('data-id'));
                 
-                // Remove line after animation if incorrect
-                if (!isCorrect) {
-                    setTimeout(() => {
-                        line.remove();
-                    }, 1500);
-                }
+                container.appendChild(line);
             }
             
-            // Check answers functionality
+            // Check Answers functionality - FIXED VERSION
             const checkButtons = document.querySelectorAll('.check-btn');
             
             checkButtons.forEach(button => {
                 button.addEventListener('click', function() {
                     const activity = this.closest('.activity');
-                    const activityId = activity.id;
+                    const feedback = activity.querySelector('.feedback');
+                    let allCorrect = true;
                     
-                    if (activityId === 'dragdrop') {
-                        checkDragDropAnswers(activity);
-                    } else if (activityId === 'multiplechoice') {
-                        checkMultipleChoiceAnswers(activity);
-                    } else if (activityId === 'matching') {
-                        checkMatchingAnswers(activity);
+                    // Check which activity we're in and only check that one
+                    if (activity.id === 'dragdrop') {
+                        // Check Drag & Drop answers
+                        const dropZones = activity.querySelectorAll('.drop-zone');
+                        let answeredCount = 0;
+                        
+                        dropZones.forEach(zone => {
+                            const correctAnswer = zone.getAttribute('data-answer');
+                            const selectedAnswer = zone.getAttribute('data-selected');
+                            
+                            if (selectedAnswer) {
+                                answeredCount++;
+                                
+                                if (selectedAnswer === correctAnswer) {
+                                    zone.classList.add('correct');
+                                    zone.classList.remove('incorrect');
+                                } else {
+                                    zone.classList.add('incorrect');
+                                    zone.classList.remove('correct');
+                                    allCorrect = false;
+                                }
+                            } else {
+                                allCorrect = false;
+                            }
+                        });
+                        
+                        if (allCorrect && answeredCount === dropZones.length) {
+                            feedback.textContent = '🎉 Excellent! All answers are correct! 🎉';
+                            feedback.className = 'feedback correct';
+                            createConfetti();
+                        } else if (answeredCount < dropZones.length) {
+                            feedback.textContent = `😅 You've answered ${answeredCount} out of ${dropZones.length} questions. Complete all to check!`;
+                            feedback.className = 'feedback incorrect';
+                            allCorrect = false;
+                        } else {
+                            feedback.textContent = '😅 Some answers need correction. Try again!';
+                            feedback.className = 'feedback incorrect';
+                        }
+                        
+                    } else if (activity.id === 'multiplechoice') {
+                        // Check Multiple Choice answers
+                        const mcqOptionsContainers = activity.querySelectorAll('.mcq-options');
+                        let answeredCount = 0;
+                        
+                        mcqOptionsContainers.forEach(container => {
+                            const selectedOption = container.querySelector('.mcq-option.selected');
+                            
+                            if (selectedOption) {
+                                answeredCount++;
+                                
+                                if (selectedOption.getAttribute('data-correct') === 'true') {
+                                    selectedOption.classList.add('correct');
+                                    selectedOption.classList.remove('incorrect');
+                                } else {
+                                    selectedOption.classList.add('incorrect');
+                                    selectedOption.classList.remove('correct');
+                                    allCorrect = false;
+                                    
+                                    // Highlight the correct answer
+                                    const correctOption = container.querySelector('.mcq-option[data-correct="true"]');
+                                    correctOption.classList.add('correct');
+                                }
+                            } else {
+                                allCorrect = false;
+                            }
+                        });
+                        
+                        if (allCorrect && answeredCount === mcqOptionsContainers.length) {
+                            feedback.textContent = '🎉 Excellent! All answers are correct! 🎉';
+                            feedback.className = 'feedback correct';
+                            createConfetti();
+                        } else if (answeredCount < mcqOptionsContainers.length) {
+                            feedback.textContent = `😅 You've answered ${answeredCount} out of ${mcqOptionsContainers.length} questions. Complete all to check!`;
+                            feedback.className = 'feedback incorrect';
+                            allCorrect = false;
+                        } else {
+                            feedback.textContent = '😅 Some answers need correction. Try again!';
+                            feedback.className = 'feedback incorrect';
+                        }
+                        
+                    } else if (activity.id === 'matching') {
+                        // Check Matching answers
+                        const matchLines = activity.querySelectorAll('.match-line');
+                        let correctMatches = 0;
+                        
+                        matchLines.forEach(line => {
+                            const itemId = line.getAttribute('data-item');
+                            const targetId = line.getAttribute('data-target');
+                            
+                            const item = activity.querySelector(`.matching-item[data-id="${itemId}"]`);
+                            const target = activity.querySelector(`.matching-target[data-id="${targetId}"]`);
+                            
+                            if (item && target) {
+                                const itemMatch = item.getAttribute('data-match');
+                                const targetValue = target.getAttribute('data-value');
+                                
+                                if (itemMatch === targetValue) {
+                                    line.classList.add('correct');
+                                    line.classList.remove('incorrect');
+                                    item.classList.add('correct');
+                                    target.classList.add('correct');
+                                    correctMatches++;
+                                } else {
+                                    line.classList.add('incorrect');
+                                    line.classList.remove('correct');
+                                    item.classList.add('incorrect');
+                                    target.classList.add('incorrect');
+                                    allCorrect = false;
+                                }
+                            }
+                        });
+                        
+                        // Check if all matches are made
+                        if (matchLines.length < matchingItems.length) {
+                            feedback.textContent = `😅 You've made ${matchLines.length} out of ${matchingItems.length} matches. Complete all to check!`;
+                            feedback.className = 'feedback incorrect';
+                            allCorrect = false;
+                        } else if (allCorrect && correctMatches === matchingItems.length) {
+                            feedback.textContent = '🎉 Excellent! All answers are correct! 🎉';
+                            feedback.className = 'feedback correct';
+                            createConfetti();
+                        } else {
+                            feedback.textContent = '😅 Some answers need correction. Try again!';
+                            feedback.className = 'feedback incorrect';
+                        }
                     }
                 });
             });
             
-            function checkDragDropAnswers(activity) {
-                const dropZones = activity.querySelectorAll('.drop-zone');
-                let allCorrect = true;
-                
-                dropZones.forEach(zone => {
-                    const correctAnswer = zone.getAttribute('data-answer');
-                    const selectedValue = zone.getAttribute('data-selected');
-                    
-                    if (selectedValue === correctAnswer) {
-                        zone.classList.add('correct');
-                        zone.classList.remove('incorrect');
-                    } else {
-                        zone.classList.add('incorrect');
-                        zone.classList.remove('correct');
-                        allCorrect = false;
-                    }
-                });
-                
-                if (allCorrect) {
-                    showFeedback('Excellent! All answers are correct! 🎉', true, activity);
-                    createConfetti();
-                } else {
-                    showFeedback('Some answers are incorrect. Try again!', false, activity);
-                }
-            }
-            
-            function checkMultipleChoiceAnswers(activity) {
-                const mcqOptions = activity.querySelectorAll('.mcq-options');
-                let allCorrect = true;
-                
-                mcqOptions.forEach(question => {
-                    const selectedOption = question.querySelector('.mcq-option.selected');
-                    
-                    if (selectedOption && selectedOption.getAttribute('data-correct') === 'true') {
-                        selectedOption.classList.add('correct');
-                        selectedOption.classList.remove('incorrect');
-                    } else {
-                        if (selectedOption) {
-                            selectedOption.classList.add('incorrect');
-                            selectedOption.classList.remove('correct');
-                        }
-                        
-                        // Highlight the correct answer
-                        const correctOption = question.querySelector('.mcq-option[data-correct="true"]');
-                        correctOption.classList.add('correct');
-                        
-                        allCorrect = false;
-                    }
-                });
-                
-                if (allCorrect) {
-                    showFeedback('Perfect! All answers are correct! 🎉', true, activity);
-                    createConfetti();
-                } else {
-                    showFeedback('Some answers are incorrect. Try again!', false, activity);
-                }
-            }
-            
-            function checkMatchingAnswers(activity) {
-                const matchingItems = activity.querySelectorAll('.matching-item');
-                let allCorrect = true;
-                
-                matchingItems.forEach(item => {
-                    if (item.classList.contains('matched') && item.classList.contains('correct')) {
-                        // Already correct, do nothing
-                    } else if (item.classList.contains('matched') && item.classList.contains('incorrect')) {
-                        // Already incorrect, do nothing
-                        allCorrect = false;
-                    } else {
-                        // Not matched yet
-                        allCorrect = false;
-                    }
-                });
-                
-                if (allCorrect) {
-                    showFeedback('Perfect! All matches are correct! 🎉', true, activity);
-                    createConfetti();
-                } else {
-                    showFeedback('Some matches are incorrect or missing. Try again!', false, activity);
-                }
-            }
-            
-            // Reset functionality
+            // Reset functionality - FIXED VERSION
             const resetButtons = document.querySelectorAll('.reset-btn');
             
             resetButtons.forEach(button => {
                 button.addEventListener('click', function() {
                     const activity = this.closest('.activity');
-                    const activityId = activity.id;
                     
-                    if (activityId === 'dragdrop') {
-                        resetDragDrop(activity);
-                    } else if (activityId === 'multiplechoice') {
-                        resetMultipleChoice(activity);
-                    } else if (activityId === 'matching') {
-                        resetMatching(activity);
+                    // Reset based on activity type
+                    if (activity.id === 'dragdrop') {
+                        resetDragDropActivity(activity);
+                    } else if (activity.id === 'multiplechoice') {
+                        resetMultipleChoiceActivity(activity);
+                    } else if (activity.id === 'matching') {
+                        resetMatchingActivity(activity);
                     }
                     
                     // Hide feedback
@@ -1310,34 +1158,56 @@
                 });
             });
             
-            function resetDragDrop(activity) {
-                // Clear all drop zones
+            // Function to reset drag and drop activity
+            function resetDragDropActivity(activity) {
+                const dragItemsContainer = activity.querySelector('.drag-items');
                 const dropZones = activity.querySelectorAll('.drop-zone');
+                
+                // Get all drag items (including those in drop zones)
+                const allDragItems = activity.querySelectorAll('.drag-item');
+                
+                // Clear drop zones and return all items to drag container
                 dropZones.forEach(zone => {
-                    zone.classList.remove('correct', 'incorrect', 'occupied');
                     zone.removeAttribute('data-selected');
+                    zone.classList.remove('correct', 'incorrect', 'occupied');
                     
-                    // Move any items in drop zones back to drag items
+                    // Reset to original background color
+                    zone.style.background = '#fff9c4';
+                    zone.style.border = '2px dashed #ffa000';
+                    
+                    // Remove any items in drop zones
                     const itemsInZone = zone.querySelectorAll('.drag-item');
-                    const dragItemsContainer = activity.querySelector('.drag-items');
-                    
                     itemsInZone.forEach(item => {
                         zone.removeChild(item);
-                        dragItemsContainer.appendChild(item);
                     });
+                });
+                
+                // Return all items to the drag items container
+                allDragItems.forEach(item => {
+                    // Remove from current parent
+                    if (item.parentNode) {
+                        item.parentNode.removeChild(item);
+                    }
+                    // Add to drag items container
+                    dragItemsContainer.appendChild(item);
                 });
             }
             
-            function resetMultipleChoice(activity) {
-                // Clear all selections
+            // Function to reset multiple choice activity
+            function resetMultipleChoiceActivity(activity) {
                 const mcqOptions = activity.querySelectorAll('.mcq-option');
                 mcqOptions.forEach(option => {
                     option.classList.remove('selected', 'correct', 'incorrect');
                 });
+                
+                const mcqContainers = activity.querySelectorAll('.mcq-options');
+                mcqContainers.forEach(container => {
+                    container.removeAttribute('data-selected');
+                });
             }
             
-            function resetMatching(activity) {
-                // Clear all matches
+            // Function to reset matching activity
+            function resetMatchingActivity(activity) {
                 const matchingItems = activity.querySelectorAll('.matching-item');
                 const matchingTargets = activity.querySelectorAll('.matching-target');
                 
@@ -1350,11 +1220,17 @@
                 });
                 
                 // Remove all match lines
-                const lines = activity.querySelectorAll('.match-line');
-                lines.forEach(line => line.remove());
+                const matchLines = activity.querySelectorAll('.match-line');
+                matchLines.forEach(line => {
+                    line.remove();
+                });
+                
+                // Clear matches
+                matches.clear();
+                selectedItem = null;
             }
             
-            // Next activity functionality
+            // Next Activity functionality - FIXED VERSION
             const nextButtons = document.querySelectorAll('.next-btn');
             
             nextButtons.forEach(button => {
@@ -1362,21 +1238,27 @@
                     const currentActivity = this.closest('.activity');
                     const currentActivityId = currentActivity.id;
                     
-                    // Determine next activity
+                    // Find the next activity
                     let nextActivityId;
-                    if (currentActivityId === 'dragdrop') {
-                        nextActivityId = 'multiplechoice';
-                    } else if (currentActivityId === 'multiplechoice') {
-                        nextActivityId = 'matching';
-                    } else if (currentActivityId === 'matching') {
-                        nextActivityId = 'dragdrop';
+                    switch(currentActivityId) {
+                        case 'dragdrop':
+                            nextActivityId = 'multiplechoice';
+                            break;
+                        case 'multiplechoice':
+                            nextActivityId = 'matching';
+                            break;
+                        case 'matching':
+                            // When on matching activity, return to the first one (dragdrop)
+                            nextActivityId = 'dragdrop';
+                            break;
                     }
                     
                     // Update active button
                     activityButtons.forEach(btn => {
-                        btn.classList.remove('active');
                         if (btn.getAttribute('data-activity') === nextActivityId) {
                             btn.classList.add('active');
+                        } else {
+                            btn.classList.remove('active');
                         }
                     });
                     
@@ -1391,47 +1273,25 @@
                 });
             });
             
-            // Feedback function
-            function showFeedback(message, isCorrect, activity = null) {
-                let feedback;
-                
-                if (activity) {
-                    feedback = activity.querySelector('.feedback');
-                } else {
-                    feedback = document.querySelector('.feedback');
-                }
-                
-                feedback.textContent = message;
-                feedback.className = 'feedback';
-                feedback.classList.add(isCorrect ? 'correct' : 'incorrect');
-                
-                // Auto-hide feedback after 3 seconds
-                setTimeout(() => {
-                    feedback.className = 'feedback';
-                }, 3000);
-            }
-            
-            // Confetti effect for correct answers
+            // Confetti animation for correct answers
             function createConfetti() {
-                const colors = ['#f94144', '#f3722c', '#f8961e', '#f9c74f', '#90be6d', '#43aa8b', '#577590'];
+                const colors = ['#f44336', '#e91e63', '#9c27b0', '#673ab7', '#3f51b5', 
+                               '#2196f3', '#03a9f4', '#00bcd4', '#009688', '#4CAF50',
+                               '#8BC34A', '#CDDC39', '#FFEB3B', '#FFC107', '#FF9800'];
                 
-                for (let i = 0; i < 50; i++) {
+                for (let i = 0; i < 100; i++) {
                     const confetti = document.createElement('div');
                     confetti.className = 'confetti';
-                    confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
                     confetti.style.left = Math.random() * 100 + 'vw';
-                    confetti.style.top = '-10px';
+                    confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
                     confetti.style.width = Math.random() * 10 + 5 + 'px';
                     confetti.style.height = Math.random() * 10 + 5 + 'px';
                     confetti.style.animation = `confettiFall ${Math.random() * 3 + 2}s linear forwards`;
-                    
                     document.body.appendChild(confetti);
                     
-                    // Remove confetti after animation
+                    // Remove confetti after animation completes
                     setTimeout(() => {
-                        if (confetti.parentNode) {
-                            confetti.parentNode.removeChild(confetti);
-                        }
+                        confetti.remove();
                     }, 5000);
                 }
             }
